@@ -1,8 +1,6 @@
-import { Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import AppLayout from "../components/AppLayout";
-import { ProtectedComponent } from "../components/ProtectedComponent";
-import Forbidden from "./Forbidden";
 import { VotersByCandidate } from "../components/VotersByCandidate";
 import { VotersByParty } from "../components/VotersByParty";
 import { useUser } from "../context/UserContext";
@@ -51,6 +49,7 @@ export default function Dashboard() {
   const [isSyncing, setIsSyncing] = useState(false);
 
   const isDashboardView = location.pathname === "/app/dashboard";
+  const canReadDashboard = can("dashboard:read");
 
   useEffect(() => {
     const loadRoleContext = async () => {
@@ -182,13 +181,18 @@ export default function Dashboard() {
     };
   }, [isDashboardView, user, candidateId, leaderId]);
 
+  // Quien entre a /app/dashboard sin permiso (p. ej. testigo) vuelve al home inteligente
+  if (isDashboardView && user && !canReadDashboard) {
+    return (
+      <AppLayout>
+        <Navigate to="/app" replace />
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout>
-      {isDashboardView && (
-        <ProtectedComponent
-          permission="dashboard:read"
-          fallback={<Forbidden />}
-        >
+      {isDashboardView && canReadDashboard && (
           <div>
             <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-0">
               <h1 className="page-title">Dashboard</h1>
@@ -325,7 +329,6 @@ export default function Dashboard() {
               </div>
             )}
           </div>
-        </ProtectedComponent>
       )}
 
       <Outlet />

@@ -21,7 +21,7 @@ function subItemClass(active) {
   }`;
 }
 
-export default function Sidebar({ isOpen, onClose }) {
+export default function Sidebar({ isOpen, isDesktop = false, onClose }) {
   const location = useLocation();
   const { user } = useUser();
   const { can, canAny } = usePermission();
@@ -58,9 +58,7 @@ export default function Sidebar({ isOpen, onClose }) {
     location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   const handleLinkClick = () => {
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      onClose();
-    }
+    if (!isDesktop) onClose();
   };
 
   const canSeeDashboard = can("dashboard:read");
@@ -107,8 +105,9 @@ export default function Sidebar({ isOpen, onClose }) {
   const isSuperadmin = user?.roleId === 1;
   const canSeeReportes = can("reports:read");
   const canSeeDiaD = can("voting:access");
-  // Superadmin no debe ver estas vistas operativas
-  const canSeeControlBoard = !isSuperadmin && can("control-board:read");
+  const canSeePreconteoEscrutinio = user?.roleId === 5;
+  const canSeeResultadosPreconteo = user?.roleId === 7;
+  const canSeeControlBoard = user?.roleId === 7 && can("control-board:read");
   const canSeeMyTable = !isSuperadmin && can("my-table:read");
   const showActiveCampaign = isActive("/app/mi-mesa");
   const activeCampaignName = user?.campaigns?.[0]?.name || "Sin campaña";
@@ -138,38 +137,42 @@ export default function Sidebar({ isOpen, onClose }) {
       "users:delete",
     ]);
 
+  const shellClass = isDesktop
+    ? `sidebar-shell relative z-0 h-full shrink-0 self-stretch overflow-hidden bg-gradient-to-b from-brand-500 to-brand-600 flex flex-col ${
+        isOpen ? "w-64 shadow-sidebar" : "w-0 pointer-events-none shadow-none"
+      }`
+    : `sidebar-shell fixed inset-y-0 left-0 z-[60] h-[100dvh] w-64 overflow-hidden bg-gradient-to-b from-brand-500 to-brand-600 flex flex-col ${
+        isOpen
+          ? "translate-x-0 opacity-100 shadow-sidebar pointer-events-auto"
+          : "-translate-x-full opacity-0 pointer-events-none shadow-none"
+      }`;
+
+  const panelClass = `sidebar-panel relative h-full min-h-0 w-64 min-w-[16rem] overflow-y-auto flex flex-col ${
+    isOpen
+      ? "opacity-100 translate-x-0"
+      : "opacity-0 -translate-x-3"
+  }`;
+
   return (
     <>
-      <div
-        onClick={onClose}
-        className={`fixed inset-0 bg-ink/40 backdrop-blur-[2px] z-50 transition-opacity lg:hidden
-          ${isOpen ? "opacity-100 visible" : "opacity-0 invisible pointer-events-none"}`}
-      />
-
-      <aside
-        className={`
-          sidebar-shell fixed lg:static inset-y-0 left-0 z-[60]
-          h-screen h-[100dvh] self-stretch
-          overflow-hidden
-          bg-gradient-to-b from-brand-500 to-brand-600
-          flex flex-col
-          ${
-            isOpen
-              ? "w-64 translate-x-0 opacity-100 shadow-sidebar"
-              : "w-64 -translate-x-full opacity-0 pointer-events-none lg:w-0 lg:translate-x-0 lg:opacity-100 lg:pointer-events-none lg:shadow-none"
-          }
-        `}
-        aria-hidden={!isOpen}
-      >
+      {!isDesktop && (
         <div
-          className={`sidebar-panel relative w-64 min-w-[16rem] h-full min-h-0 overflow-y-auto flex flex-col ${
-            isOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-3 lg:opacity-0"
+          onClick={onClose}
+          className={`fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] transition-opacity ${
+            isOpen
+              ? "visible opacity-100"
+              : "pointer-events-none invisible opacity-0"
           }`}
-        >
+          aria-hidden={!isOpen}
+        />
+      )}
+
+      <aside className={shellClass} aria-hidden={!isOpen}>
+        <div className={panelClass}>
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-2 top-1 z-10 rounded-lg p-1.5 text-white/80 hover:bg-white/15 hover:text-white lg:hidden"
+          className="absolute right-2 top-1 z-10 rounded-lg p-1.5 text-white/80 hover:bg-white/15 hover:text-white"
           aria-label="Cerrar menú"
         >
           <XMarkIcon className="h-5 w-5" />
@@ -482,7 +485,7 @@ export default function Sidebar({ isOpen, onClose }) {
               </li>
             )}
 
-            {(canSeeDiaD || canSeeControlBoard) && (
+            {(canSeeDiaD || canSeeControlBoard || canSeePreconteoEscrutinio || canSeeResultadosPreconteo) && (
               <li>
                 <button
                   type="button"
@@ -571,6 +574,34 @@ export default function Sidebar({ isOpen, onClose }) {
                           </Link>
                         </li>
                       </>
+                    )}
+                    {canSeeResultadosPreconteo && (
+                      <li>
+                        <Link
+                          to="/app/dia-d/resultados-preconteo"
+                          onClick={handleLinkClick}
+                          className={subItemClass(
+                            isExactOrChild("/app/dia-d/resultados-preconteo"),
+                          )}
+                        >
+                          <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-current mr-3 opacity-70" />
+                          <span>Resultados preconteo</span>
+                        </Link>
+                      </li>
+                    )}
+                    {canSeePreconteoEscrutinio && (
+                      <li>
+                        <Link
+                          to="/app/dia-d/preconteo-escrutinio"
+                          onClick={handleLinkClick}
+                          className={subItemClass(
+                            isExactOrChild("/app/dia-d/preconteo-escrutinio"),
+                          )}
+                        >
+                          <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-current mr-3 opacity-70" />
+                          <span>Preconteo y escrutinio</span>
+                        </Link>
+                      </li>
                     )}
                   </ul>
                 )}

@@ -11,6 +11,7 @@ import { API_URL, getToken } from "../api/config";
 import { useUser } from "../context/UserContext";
 import { usePermission } from "../hooks/usePermission";
 import MapColombia from "../components/mapColombia";
+import { CampaignReportsPreviewCard } from "../components/CampaignReportsPanel";
 import {
   ArrowPathIcon,
   BuildingOffice2Icon,
@@ -416,42 +417,52 @@ export default function ControlBoard() {
       </div>
 
       <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-3">
-        <div className="relative z-0 min-w-0 xl:col-span-2">
-          <MapColombia />
-        </div>
-        <div className="relative z-10 min-w-0 app-card h-fit p-5">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900">
-            Estado de novedades
-          </h2>
-          <div className="flex min-h-0 flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <div className="h-48 w-full max-w-[190px] shrink-0">
-              <Doughnut
-                data={noveltyChartData}
-                options={noveltyChartOptions}
-                plugins={[centerTotalPlugin]}
-              />
-            </div>
-            <div className="w-full max-w-[150px] space-y-3">
-              {noveltyLegend.map(({ label, color, value }) => (
-                <div
-                  key={label}
-                  className="flex items-center justify-between gap-4 text-sm"
-                >
-                  <div className="flex items-center gap-2 text-gray-700">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: color }}
-                      aria-hidden="true"
-                    />
-                    <span>{label}</span>
-                  </div>
-                  <span className="font-bold text-gray-900">{value}</span>
-                </div>
-              ))}
-            </div>
+        <div className="relative z-0 flex min-h-0 min-w-0 h-full xl:col-span-2">
+          <div className="flex h-full min-h-[32rem] w-full flex-col">
+            <MapColombia />
           </div>
         </div>
+        <div className="relative z-10 min-w-0 space-y-6">
+          <div className="app-card h-fit p-5">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">
+              Estado de novedades
+            </h2>
+            <div className="flex min-h-0 flex-col items-center gap-4 sm:flex-row sm:justify-center">
+              <div className="h-48 w-full max-w-[190px] shrink-0">
+                <Doughnut
+                  data={noveltyChartData}
+                  options={noveltyChartOptions}
+                  plugins={[centerTotalPlugin]}
+                />
+              </div>
+              <div className="w-full max-w-[150px] space-y-3">
+                {noveltyLegend.map(({ label, color, value }) => (
+                  <div
+                    key={label}
+                    className="flex items-center justify-between gap-4 text-sm"
+                  >
+                    <div className="flex items-center gap-2 text-gray-700">
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full"
+                        style={{ backgroundColor: color }}
+                        aria-hidden="true"
+                      />
+                      <span>{label}</span>
+                    </div>
+                    <span className="font-bold text-gray-900">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
 
+          {user?.campaignIds?.[0] && (
+            <CampaignReportsPreviewCard
+              campaignId={user.campaignIds[0]}
+              title="Últimos reportes"
+            />
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">

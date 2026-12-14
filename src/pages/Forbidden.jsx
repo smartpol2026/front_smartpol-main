@@ -1,19 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import { LockClosedIcon } from "@heroicons/react/24/outline";
-import { usePermission } from "../hooks/usePermission";
 
 export default function Forbidden() {
   const navigate = useNavigate();
-  const { can } = usePermission();
 
-  const handleGoToDashboard = () => {
-    // Si tiene acceso a dashboard, ir a dashboard
-    if (can("dashboard:read")) {
-      navigate("/app/dashboard");
-    } else {
-      // Si no tiene acceso, ir a votantes (página alternativa)
-      navigate("/app/votantes");
-    }
+  const handleGoHome = () => {
+    // Dejar que AppRedirect elija la vista correcta según permisos/rol
+    navigate("/app", { replace: true });
   };
 
   return (
@@ -50,10 +43,10 @@ export default function Forbidden() {
         {/* Botones */}
         <div className="flex flex-col gap-3">
           <button
-            onClick={handleGoToDashboard}
+            onClick={handleGoHome}
             className="w-full px-6 py-3 bg-brand-600 text-white font-medium rounded-lg hover:bg-brand-700 transition-colors"
           >
-            Ir al Dashboard
+            Ir al inicio
           </button>
           <button
             onClick={() => navigate(-1)}

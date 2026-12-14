@@ -20,7 +20,7 @@ export default function Login() {
     try {
       await login(email, password);
       notifyStorageChange();
-      navigate("/app/dashboard", { replace: true });
+      navigate("/app", { replace: true });
     } catch (err) {
       setError(err.message || "Usuario o contraseña incorrectos");
     }
