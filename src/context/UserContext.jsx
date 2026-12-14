@@ -25,7 +25,10 @@ export function UserProvider({ children }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     const loadUserData = async () => {
+      setIsLoading(true);
       try {
         const token = localStorage.getItem("access_token");
         const userId = localStorage.getItem("user_id");
@@ -44,27 +47,30 @@ export function UserProvider({ children }) {
             campaignIds,
             campaigns,
           };
-          setUser(userData);
+          if (!cancelled) setUser(userData);
 
           if (roleId) {
             try {
               const userPerms = await getUserPermissions();
-              setPermissions(userPerms);
+              if (!cancelled) setPermissions(userPerms);
             } catch (err) {
               console.error("Error loading permissions:", err);
+              if (!cancelled) setPermissions([]);
             }
+          } else if (!cancelled) {
+            setPermissions([]);
           }
-        } else {
+        } else if (!cancelled) {
           setUser(null);
           setPermissions([]);
         }
 
-        setError(null);
+        if (!cancelled) setError(null);
       } catch (err) {
         console.error("Error loading user data:", err);
-        setError(err.message);
+        if (!cancelled) setError(err.message);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
@@ -78,6 +84,7 @@ export function UserProvider({ children }) {
     window.addEventListener("storage", handleStorageChange);
 
     return () => {
+      cancelled = true;
       storageChangeEvent.removeEventListener("change", handleStorageChange);
       window.removeEventListener("storage", handleStorageChange);
     };

@@ -5,6 +5,7 @@ import {
   createMyTableReport,
   getMyTable,
 } from "../api/election-day";
+import CampaignReportsPanel from "../components/CampaignReportsPanel";
 import { useAlert } from "../hooks/useAlert";
 import { usePermission } from "../hooks/usePermission";
 import { useUser } from "../context/UserContext";
@@ -65,6 +66,8 @@ function formatReportStatus(status) {
 }
 
 function formatReportTime(report) {
+  if (!report) return "";
+
   const createdAt = report.createdAt || report.created_at;
   if (!createdAt) return "";
 
@@ -105,7 +108,34 @@ function formatMinutesAgo(report) {
     : `Hace ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`;
 }
 
+/** Cupo DIVIPOLE de la mesa (`totalDivipol` en GET /my-table). */
+function resolveTotalDivipol(tableData) {
+  if (tableData == null || tableData.totalDivipol == null) return "";
+  const whole = toWholePeople(tableData.totalDivipol);
+  return whole == null ? "" : String(whole);
+}
+
+function toWholePeople(value) {
+  if (value == null || value === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return null;
+  return Math.round(num);
+}
+
+function formatPeopleCount(value) {
+  const whole = toWholePeople(value);
+  if (whole == null) return "-";
+  return `${whole} personas`;
+}
+
+function parsePeopleCount(value) {
+  const whole = toWholePeople(value);
+  return whole == null ? undefined : whole;
+}
+
 function ReportItem({ report }) {
+  if (!report) return null;
+
   const reportTime = formatReportTime(report);
   const reportDateTime = report.createdAt || report.created_at;
 
@@ -126,8 +156,12 @@ function ReportItem({ report }) {
       </div>
       {report.estimatedParticipation != null && (
         <p className="text-sm text-gray-600">
-          Participación: {report.estimatedParticipation}%
+          Participación evidenciada:{" "}
+          {formatPeopleCount(report.estimatedParticipation)}
         </p>
+      )}
+      {report.isE14 && (
+        <p className="text-sm font-medium text-brand-700 mt-1">Formato E-14</p>
       )}
       {report.observations && (
         <p className="text-sm text-gray-600 mt-1">{report.observations}</p>
@@ -137,6 +171,8 @@ function ReportItem({ report }) {
 }
 
 function NoveltyItem({ novelty }) {
+  if (!novelty) return null;
+
   const noveltyTime = formatReportTime(novelty);
 
   return (
@@ -262,12 +298,12 @@ export default function MyTable() {
   const [activeFormTab, setActiveFormTab] = useState("reporte");
   const [reportsModalOpen, setReportsModalOpen] = useState(false);
   const [noveltiesModalOpen, setNoveltiesModalOpen] = useState(false);
-  const [reportsModalPage, setReportsModalPage] = useState(1);
   const [noveltiesModalPage, setNoveltiesModalPage] = useState(1);
 
   const [reportForm, setReportForm] = useState({
     status: "en_operacion",
     estimatedParticipation: "",
+    isE14: false,
     observations: "",
     evidenceFile: null,
   });
@@ -329,7 +365,14 @@ export default function MyTable() {
   const previewNovelties = novelties.slice(0, PREVIEW_LIMIT_NOVELTIES);
   const openingReport = reports.find((report) => report.status === "apertura");
   const latestReport = getLatestReport(reports, data?.latestReport);
-  const estimatedParticipation = latestReport?.estimatedParticipation;
+  const totalDivipol = resolveTotalDivipol(data);
+  const reportedParticipation = latestReport?.estimatedParticipation;
+  const evidencedParticipationPct = (() => {
+    const reported = toWholePeople(reportedParticipation);
+    const cupo = toWholePeople(totalDivipol);
+    if (reported == null || cupo == null || cupo <= 0) return null;
+    return Math.min(100, Math.round((reported / cupo) * 100));
+  })();
   const highNovelties = novelties.filter(
     (novelty) => novelty.severity === "alta",
   ).length;
@@ -337,6 +380,8 @@ export default function MyTable() {
     (novelty) => novelty.severity === "critica",
   ).length;
   const showFormPanel = canReport || canCreateNovelty;
+  const campaignId =
+    data?.campaignId || data?.campaign?.id || user?.campaignIds?.[0] || null;
 
   if (user?.roleId === 1) {
     return <Navigate to="/forbidden" replace />;
@@ -353,9 +398,10 @@ export default function MyTable() {
     try {
       const payload = {
         status: reportForm.status,
-        estimatedParticipation: reportForm.estimatedParticipation
-          ? Number(reportForm.estimatedParticipation)
-          : undefined,
+        estimatedParticipation: parsePeopleCount(
+          reportForm.estimatedParticipation,
+        ),
+        isE14: Boolean(reportForm.isE14),
         observations: reportForm.observations || undefined,
       };
 
@@ -364,6 +410,7 @@ export default function MyTable() {
       setReportForm({
         status: "en_operacion",
         estimatedParticipation: "",
+        isE14: false,
         observations: "",
         evidenceFile: null,
       });
@@ -423,6 +470,17 @@ export default function MyTable() {
     );
   }
 
+  if (!data) {
+    return (
+      <div className="space-y-4">
+        <h1 className="page-title">Mi mesa</h1>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-800">
+          No se encontró información de mesa para este testigo.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-full flex flex-col gap-6">
       <div>
@@ -475,11 +533,16 @@ export default function MyTable() {
             icon: CheckCircleIcon,
           },
           {
-            label: "Participación estimada",
+            label: "Participación evidenciada",
             value:
-              estimatedParticipation != null
-                ? `${estimatedParticipation}%`
+              evidencedParticipationPct != null
+                ? `${evidencedParticipationPct}%`
                 : "-",
+            secondary:
+              toWholePeople(reportedParticipation) != null &&
+              totalDivipol !== ""
+                ? `${toWholePeople(reportedParticipation)} de ${totalDivipol} personas`
+                : undefined,
             icon: ChartBarIcon,
           },
           {
@@ -570,13 +633,12 @@ export default function MyTable() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Participación estimada (%)
+                      Participación evidenciada (personas)
                     </label>
                     <input
                       type="number"
                       min="0"
-                      max="100"
-                      step="0.1"
+                      step="1"
                       value={reportForm.estimatedParticipation}
                       onChange={(e) =>
                         setReportForm((prev) => ({
@@ -585,8 +647,30 @@ export default function MyTable() {
                         }))
                       }
                       className="app-input"
+                      placeholder={
+                        totalDivipol !== ""
+                          ? `Número de personas asignadas a mesa: ${totalDivipol}`
+                          : "Número de personas asignadas a mesa"
+                      }
                     />
                   </div>
+
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(reportForm.isE14)}
+                      onChange={(e) =>
+                        setReportForm((prev) => ({
+                          ...prev,
+                          isE14: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">
+                      Es formato E-14
+                    </span>
+                  </label>
 
                   <div className="flex-1 flex flex-col min-h-0">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -730,13 +814,10 @@ export default function MyTable() {
               <h2 className="text-lg font-semibold text-gray-900">
                 Últimos reportes
               </h2>
-              {reports.length > PREVIEW_LIMIT_REPORTS && (
+              {campaignId && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setReportsModalPage(1);
-                    setReportsModalOpen(true);
-                  }}
+                  onClick={() => setReportsModalOpen(true)}
                   className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-brand-600 hover:bg-brand-50"
                   aria-label="Ver todos los reportes"
                   title="Ver todos"
@@ -798,16 +879,40 @@ export default function MyTable() {
         </div>
       </div>
 
-      <PaginatedListModal
-        open={reportsModalOpen}
-        title="Historial de reportes"
-        items={reports}
-        page={reportsModalPage}
-        onPageChange={setReportsModalPage}
-        onClose={() => setReportsModalOpen(false)}
-        emptyMessage="Aún no hay reportes"
-        renderItem={(report) => <ReportItem report={report} />}
-      />
+      {reportsModalOpen && campaignId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/40"
+            aria-label="Cerrar historial"
+            onClick={() => setReportsModalOpen(false)}
+          />
+          <div className="relative z-10 flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Historial de reportes
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReportsModalOpen(false)}
+                className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                aria-label="Cerrar"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <CampaignReportsPanel
+                campaignId={campaignId}
+                showFilters={false}
+                showUserColumn={false}
+                embedded
+                limit={10}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       <PaginatedListModal
         open={noveltiesModalOpen}

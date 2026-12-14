@@ -1,29 +1,74 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
+import useMediaQuery from "../hooks/useMediaQuery";
+
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+function readDesktopSidebarPref() {
+  if (typeof window === "undefined") return true;
+  if (!window.matchMedia(DESKTOP_QUERY).matches) return false;
+  const saved = localStorage.getItem("sidebarOpen");
+  return saved ? JSON.parse(saved) : true;
+}
+
+function persistDesktopSidebarPref(isOpen) {
+  localStorage.setItem("sidebarOpen", JSON.stringify(isOpen));
+}
 
 export default function AppLayout({ children }) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
-    const saved = localStorage.getItem("sidebarOpen");
-    return saved ? JSON.parse(saved) : false;
-  });
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(readDesktopSidebarPref);
 
   useEffect(() => {
-    localStorage.setItem("sidebarOpen", JSON.stringify(isSidebarOpen));
-  }, [isSidebarOpen]);
+    if (isDesktop) {
+      setIsSidebarOpen(readDesktopSidebarPref());
+      return;
+    }
+    setIsSidebarOpen(false);
+  }, [isDesktop]);
+
+  useEffect(() => {
+    if (isDesktop || !isSidebarOpen) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setIsSidebarOpen(false);
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isDesktop, isSidebarOpen]);
+
+  const closeSidebar = () => {
+    setIsSidebarOpen(false);
+    if (isDesktop) persistDesktopSidebarPref(false);
+  };
+
+  const toggleSidebar = () => {
+    setIsSidebarOpen((prev) => {
+      const next = !prev;
+      if (isDesktop) persistDesktopSidebarPref(next);
+      return next;
+    });
+  };
 
   return (
     <div className="flex h-screen h-[100dvh] bg-surface overflow-hidden">
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      <Sidebar
+        isOpen={isSidebarOpen}
+        isDesktop={isDesktop}
+        onClose={closeSidebar}
+      />
 
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0 transition-[margin] duration-300 ease-in-out">
-        <Navbar
-          onMenuClick={() => {
-            setIsSidebarOpen((prev) => !prev);
-          }}
-          isSidebarOpen={isSidebarOpen}
-        />
-        <main className="flex-1 overflow-auto min-h-0 p-4 sm:p-6 lg:p-8">
+      <div className="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <Navbar onMenuClick={toggleSidebar} isSidebarOpen={isSidebarOpen} />
+        <main className="min-h-0 flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
           {children}
         </main>
       </div>

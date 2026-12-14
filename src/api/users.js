@@ -20,7 +20,13 @@ export async function getUsersByRole(roleId) {
   }, 'obtener usuarios por rol');
 }
 
-export async function getUsersByRoleWithPagination(roleId, page = 1, limit = 10, search = '') {
+export async function getUsersByRoleWithPagination(
+  roleId,
+  page = 1,
+  limit = 10,
+  search = '',
+  campaignId,
+) {
   const params = new URLSearchParams({
     roleId,
     page,
@@ -29,9 +35,17 @@ export async function getUsersByRoleWithPagination(roleId, page = 1, limit = 10,
   if (search) {
     params.append('search', search);
   }
+  if (campaignId) {
+    params.append('campaignId', String(campaignId));
+  }
   return apiCall(`${API_URL}/users?${params.toString()}`, {
     headers: getAuthHeaders(),
   }, 'obtener usuarios por rol con paginación');
+}
+
+/** Testigos (roleId 8) asignados a una campaña. */
+export async function getCampaignWitnesses(campaignId, { page = 1, limit = 100 } = {}) {
+  return getUsersByRoleWithPagination(8, page, limit, '', campaignId);
 }
 
 export async function getUserById(id) {

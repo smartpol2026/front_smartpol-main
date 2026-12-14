@@ -34,11 +34,14 @@ import Forbidden from "./pages/Forbidden";
 import NotFound from "./pages/NotFound";
 import PrivateRoute from "./components/PrivateRoute";
 import PermissionRoute from "./components/PermissionRoute";
+import RoleRoute from "./components/RoleRoute";
 import Organizaciones from "./pages/Organizaciones";
 import CreateOrganizaciones from "./pages/CreateOrganizaciones";
 import Campanas from "./pages/Campanas";
 import CreateCampanas from "./pages/CreateCampanas";
 import DiaD from "./pages/DiaD";
+import PreconteoEscrutinio from "./pages/PreconteoEscrutinio";
+import ResultadosPreconteo from "./pages/ResultadosPreconteo";
 import MyTable from "./pages/MyTable";
 import ControlBoard from "./pages/ControlBoard";
 import AppRedirect from "./components/AppRedirect";
@@ -322,13 +325,15 @@ function App() {
               }
             />
 
-            {/* Tablero de control - Director (no Superadmin) */}
+            {/* Tablero de control - Solo director de campaña con permiso de lectura */}
             <Route
               path="tablero-control"
               element={
-                <PermissionRoute requiredPermission="control-board:read">
-                  <ControlBoard />
-                </PermissionRoute>
+                <RoleRoute requiredRole={7}>
+                  <PermissionRoute requiredPermission="control-board:read">
+                    <ControlBoard />
+                  </PermissionRoute>
+                </RoleRoute>
               }
             />
 
@@ -401,6 +406,24 @@ function App() {
                 <PermissionRoute requiredPermission="reports:read">
                   <PoliticalStatusReport />
                 </PermissionRoute>
+              }
+            />
+
+            <Route
+              path="dia-d/preconteo-escrutinio"
+              element={
+                <RoleRoute requiredRole={5}>
+                  <PreconteoEscrutinio />
+                </RoleRoute>
+              }
+            />
+
+            <Route
+              path="dia-d/resultados-preconteo"
+              element={
+                <RoleRoute requiredRole={7}>
+                  <ResultadosPreconteo />
+                </RoleRoute>
               }
             />
 

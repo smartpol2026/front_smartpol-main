@@ -1,6 +1,4 @@
 // config.js
-import { getErrorMessage } from '../utils/errorHandler';
-
 //export const API_URL = 'https://smartpol-v2-api.smartpol.com.co';
 export const API_URL = import.meta.env.VITE_API_URL ?? 'https://smartpol-v2-api.smartpol.com.co';
 
@@ -43,40 +41,32 @@ export function getAuthHeaders(additionalHeaders = {}) {
  * @returns {Promise}
  */
 export async function apiCall(url, options = {}, actionName = 'request') {
-  try {
-    const response = await fetch(url, options);
+  const response = await fetch(url, options);
 
-    // Si la respuesta no es ok, lanzar error con detalles
-    if (!response.ok) {
-      let errorData;
-      try {
-        errorData = await response.json();
-      } catch {
-        errorData = { message: `Error al ${actionName}` };
-      }
-
-      const error = new Error(errorData.message || `Error al ${actionName}`);
-      error.response = {
-        status: response.status,
-        data: errorData,
-      };
-      throw error;
-    }
-
-    // Manejar respuestas vacías (como 204 No Content o respuestas sin body)
-    const contentLength = response.headers.get('content-length');
-    if (response.status === 204 || !contentLength || contentLength === '0') {
-      return { success: true };
-    }
-
-    // Intentar parsear como JSON, si falla retornar un objeto de éxito
+  if (!response.ok) {
+    let errorData;
     try {
-      return await response.json();
+      errorData = await response.json();
     } catch {
-      return { success: true };
+      errorData = { message: `Error al ${actionName}` };
     }
-  } catch (error) {
-    // Propagar el error con contexto
+
+    const error = new Error(errorData?.message || `Error al ${actionName}`);
+    error.response = {
+      status: response.status,
+      data: errorData,
+    };
     throw error;
+  }
+
+  // La ausencia de Content-Length no significa que la respuesta esté vacía.
+  if (response.status === 204 || response.headers.get('content-length') === '0') {
+    return { success: true };
+  }
+
+  try {
+    return await response.json();
+  } catch {
+    return { success: true };
   }
 }
